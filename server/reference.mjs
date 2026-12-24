@@ -261,7 +261,7 @@ export async function requestPublicData(pathname = '/') {
   return data
 }
 // 토큰에서 복호화한 키워드를 우선하고, 없으면 검색 매개변수와 참조 주소로 유입을 분류합니다.
-export async function attribution(fields) {
+export async function attribution(fields, siteUrl) {
   const params = new URLSearchParams(fields.queryString)
   const token = fields.landingPath.startsWith(powerlinkPrefix())
     ? fields.landingPath.slice(powerlinkPrefix().length).split('?')[0]
@@ -270,25 +270,40 @@ export async function attribution(fields) {
     (await decryptKeyword(token)) ||
     ['n_keyword', 'n_query', 'keyword', 'query', 'utm_term'].map((key) => params.get(key)).find(Boolean) ||
     ''
-  let referrerHost = ''
+  let referrer = '',
+    referrerHost = ''
   try {
-    referrerHost = new URL(fields.referrer).hostname
+    const url = new URL(fields.referrer)
+    if (['http:', 'https:'].includes(url.protocol) && url.origin !== siteUrl) {
+      referrer = url.href
+      referrerHost = url.hostname
+    }
   } catch {
     /* direct visit */
   }
-  const visitSource =
-    token || params.has('n_keyword') || params.has('n_query') || params.has('NaPm')
-      ? '네이버 파워링크'
-      : params.has('gclid') || params.has('gbraid') || params.has('wbraid')
-        ? '구글 광고'
-        : /(^|\.)naver\.com$/.test(referrerHost)
-          ? '네이버 검색'
-          : /(^|\.)google\.[a-z.]+$/.test(referrerHost)
-            ? '구글 검색'
-            : params.get('utm_source') || (referrerHost ? '외부 사이트' : '직접 방문')
+  const pageUrl = (path) => {
+    try {
+      const url = new URL(path, siteUrl)
+      return url.origin === siteUrl ? url.href : siteUrl
+    } catch {
+      return siteUrl
+    }
+  }
+  let visitSource = params.get('utm_source') || referrerHost || '직접 방문'
+  if (token || params.has('n_keyword') || params.has('n_query') || params.has('NaPm'))
+    visitSource = '네이버 파워링크'
+  else if (params.has('gclid') || params.has('gbraid') || params.has('wbraid')) visitSource = '구글 광고'
+  else if (/(^|\.)blog\.naver\.com$/.test(referrerHost)) visitSource = '네이버 블로그'
+  else if (/(^|\.)cafe\.naver\.com$/.test(referrerHost)) visitSource = '네이버 카페'
+  else if (/(^|\.)search\.naver\.com$/.test(referrerHost)) visitSource = '네이버 검색'
+  else if (/(^|\.)google\.[a-z.]+$/.test(referrerHost)) visitSource = '구글 검색'
   return {
     keyword: keyword.slice(0, 120),
     landingToken: token.slice(0, 800),
     visitSource: visitSource.slice(0, 120),
+    referrer,
+    siteUrl,
+    landingUrl: pageUrl(fields.landingPath + fields.queryString),
+    consultationUrl: pageUrl(fields.source),
   }
 }

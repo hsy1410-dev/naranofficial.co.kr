@@ -53,6 +53,9 @@ export type Consultation = {
   landingPath?: string
   queryString?: string
   referrer?: string
+  siteUrl?: string
+  landingUrl?: string
+  consultationUrl?: string
   consentAt: string
   consentVersion: string
   notes: { id: string; text: string; author: string; createdAt: string }[]

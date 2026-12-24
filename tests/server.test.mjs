@@ -114,6 +114,10 @@ test('receipt is durable, idempotent, and explicitly local without credentials',
   assert.equal(changed.response.status, 409)
   const stored = await get('consultationRequests', submitted)
   assert.equal(stored.phone, '01000000000')
+  assert.equal(stored.siteUrl, base)
+  assert.equal(stored.consultationUrl, base + '/consultation')
+  assert.equal(stored.landingUrl, base + '/')
+  assert.equal(sheetRow(stored)[15], '확인 불가')
   assert.equal(stored.deliveries.telegram.status, 'unconfigured')
   assert.equal(stored.deliveries.sheets.status, 'unconfigured')
   assert(stored.consentAt)
@@ -329,9 +333,30 @@ test('ad attribution survives navigation and is included in notifications and sh
   const stored = await get('consultationRequests', payload.requestId)
   assert.equal(stored.keyword, '검증코인 변호사')
   assert.equal(stored.visitSource, '네이버 파워링크')
+  assert.equal(stored.siteUrl, base)
+  assert.equal(stored.landingUrl, base + payload.landingPath + payload.queryString)
+  assert.equal(sheetRow(stored)[9], base + payload.source)
+  assert.equal(sheetRow(stored)[11], '네이버 파워링크')
   assert.equal(sheetRow(stored)[12], stored.keyword)
+  assert.equal(sheetRow(stored)[13], stored.landingUrl)
+  assert.equal(sheetRow(stored)[15], payload.referrer)
   assert.match(telegramText(stored), /검증코인 변호사/)
+  assert(telegramText(stored).includes(`유입 사이트 주소: ${payload.referrer}`))
+  assert(telegramText(stored).includes(`상담 사이트 주소: ${base}`))
+  assert(telegramText(stored).includes(`최초 방문 주소: ${stored.landingUrl}`))
   assert.equal((await request('/consultation', 'POST', payload)).response.status, 200)
+})
+test('external site domain is identified and internal navigation is not an external referral', async () => {
+  const { attribution } = await import('../server/reference.mjs')
+  const fields = { ...consultation(), landingPath: '/companies', queryString: '' }
+  const external = await attribution({ ...fields, referrer: 'https://example.org/post/1' }, base)
+  assert.equal(external.visitSource, 'example.org')
+  assert.equal(external.referrer, 'https://example.org/post/1')
+  const blog = await attribution({ ...fields, referrer: 'https://blog.naver.com/' }, base)
+  assert.equal(blog.visitSource, '네이버 블로그')
+  const internal = await attribution({ ...fields, referrer: base + '/' }, base)
+  assert.equal(internal.visitSource, '직접 방문')
+  assert.equal(internal.referrer, '')
 })
 test('company deletion removes public details and production link generation requires a secret', async () => {
   await request(`/admin/companies/${companyId}`, 'DELETE')
@@ -396,6 +421,14 @@ test('sheet rows preserve phone strings and notification size stays bounded', as
   const row = await get('consultationRequests', submitted)
   assert.equal(sheetRow(row)[3], '01000000000')
   assert(telegramText({ ...row, details: '한'.repeat(4000) }).length < 4096)
+  assert(
+    telegramText({
+      ...row,
+      details: '한'.repeat(4000),
+      referrer: 'https://example.org/' + 'a'.repeat(980),
+      landingUrl: base + '/?' + 'a'.repeat(2000),
+    }).length < 4096,
+  )
 })
 test('logout revokes the session server-side', async () => {
   assert.equal((await request('/admin/logout', 'POST', {})).response.status, 200)

@@ -31,28 +31,34 @@ export function sheetRow(r) {
     r.preferredTime,
     statusLabels[r.status],
     r.assignee,
-    r.source,
+    r.consultationUrl || r.source,
     r.consentAt,
     r.visitSource || '',
     r.keyword || '',
-    r.landingPath || '',
+    r.landingUrl || r.landingPath || '',
     r.queryString || '',
-    r.referrer || '',
+    r.referrer || '확인 불가',
   ]
 }
 export function telegramText(r) {
-  return [
+  const displayUrl = (url) => (url ? (url.length > 1000 ? url.slice(0, 999) + '…' : url) : '확인 불가')
+  const header = [
     '📩 나란 · 새로운 상담 신청',
     `접수번호: ${r.id}`,
     `성함: ${r.name}`,
     `연락처: ${r.phone}`,
     `분야: ${r.category}`,
     `유입 경로: ${r.visitSource || '직접 방문'}`,
+    `유입 사이트 주소: ${displayUrl(r.referrer)}`,
+    `상담 사이트 주소: ${displayUrl(r.siteUrl)}`,
+    `최초 방문 주소: ${displayUrl(r.landingUrl || r.landingPath)}`,
     `광고·검색 키워드: ${r.keyword || '없음'}`,
     `연락 가능 시간: ${r.preferredTime || '미지정'}`,
-    `내용: ${r.details.slice(0, 1800) || '미입력'}`,
-    `관리자: ${process.env.SITE_URL || ''}/admin`,
   ].join('\n')
+  const footer = `\n관리자: ${process.env.SITE_URL || ''}/admin`
+  // URL이 긴 경우에도 전송 한도 안에서 유입 정보를 먼저 표시합니다.
+  const maxDetails = Math.max(0, Math.min(1800, 4095 - header.length - footer.length - '\n내용: '.length))
+  return `${header}\n내용: ${(r.details || '미입력').slice(0, maxDetails)}${footer}`
 }
 export async function sendTelegram(r) {
   const response = await fetch(`https://api.telegram.org/bot${process.env.TELEGRAM_BOT_TOKEN}/sendMessage`, {

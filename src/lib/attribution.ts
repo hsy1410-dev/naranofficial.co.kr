@@ -9,6 +9,16 @@ export function captureVisit(prefix = '/p/') {
   } catch {
     /* private browsing */
   }
+  // 새 문서로 들어온 외부 유입만 확인합니다. SPA 이동 중 document.referrer는 바뀌지 않습니다.
+  let referrer = ''
+  if (!fallback && document.referrer) {
+    try {
+      if (new URL(document.referrer).origin !== window.location.origin)
+        referrer = document.referrer.slice(0, 1000)
+    } catch {
+      /* invalid referrer */
+    }
+  }
   const params = new URLSearchParams(window.location.search)
   const campaign =
     window.location.pathname.startsWith(prefix) ||
@@ -19,6 +29,7 @@ export function captureVisit(prefix = '/p/') {
   if (
     previous &&
     Date.now() - previous.capturedAt < 30 * 60 * 1000 &&
+    !referrer &&
     (!campaign ||
       (previous.landingPath === window.location.pathname && previous.queryString === window.location.search))
   ) {
@@ -28,7 +39,7 @@ export function captureVisit(prefix = '/p/') {
   fallback = {
     landingPath: window.location.pathname.slice(0, 1000),
     queryString: window.location.search.slice(0, 2000),
-    referrer: document.referrer.slice(0, 1000),
+    referrer,
     capturedAt: Date.now(),
   }
   try {

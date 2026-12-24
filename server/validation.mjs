@@ -23,7 +23,7 @@ export const consultationSchema = z.object({
   preferredTime: z.string().trim().max(80).default(''),
   consent: z.literal(true, { error: '개인정보 수집·이용 동의가 필요합니다.' }),
   website: z.string().max(0).default(''),
-  source: z.string().max(500).default('/'),
+  source: z.string().max(3000).default('/'),
   landingPath: z.string().max(1000).default('/'),
   queryString: z.string().max(2000).default(''),
   referrer: z.string().max(1000).default(''),

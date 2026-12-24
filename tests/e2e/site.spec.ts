@@ -39,7 +39,9 @@ test('public navigation, case search, all details, and mobile menu', async ({ pa
 test('consultation receipt, password-only admin, reduced navigation, CMS and logout', async ({ page }) => {
   const errors: string[] = []
   page.on('pageerror', (e) => errors.push(e.message))
-  await page.goto('/consultation')
+  await page.goto('/')
+  await page.waitForFunction(() => sessionStorage.getItem('naran-visit') !== null)
+  await page.goto('/consultation', { referer: 'https://blog.naver.com/' })
   await page.getByRole('textbox', { name: '성함' }).fill('기능검증')
   await page.getByRole('textbox', { name: '연락처' }).fill('010-0000-0000')
   await page
@@ -59,6 +61,11 @@ test('consultation receipt, password-only admin, reduced navigation, CMS and log
   } else await page.getByRole('button', { name: '로그인', exact: true }).click()
   await expect(page).toHaveURL(/\/admin\/rolling$/)
   await expect(page.getByRole('heading', { name: '홈 롤링 사례', exact: true })).toBeVisible()
+  const inquiries = await (await page.request.get('/api/admin/consultations')).json()
+  const inquiry = inquiries.find((v: { name: string }) => v.name === '기능검증')
+  expect(inquiry.visitSource).toBe('네이버 블로그')
+  expect(inquiry.referrer).toBe('https://blog.naver.com/')
+  expect(inquiry.landingUrl).toBe('http://127.0.0.1:5174/consultation')
   await expect(page.getByRole('navigation', { name: '관리자 메뉴' }).getByRole('link')).toHaveText([
     '홈 롤링 사례',
     '사기업체 관리',
@@ -187,7 +194,7 @@ test('reference admin features: companies, visibility, rolling images, encrypted
   await expect(page.getByRole('status')).toHaveText(/URL을 복사/)
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(link.url)
   await page.screenshot({ path: 'artifacts/admin-powerlinks.png', fullPage: true })
-  await page.goto(link.url)
+  await page.goto(link.url + '?utm_source=naver', { referer: 'https://search.naver.com/' })
   await expect(page.locator('.landing-keyword')).toHaveText('테스트코인 변호사')
   await expect(page.locator('.landing-results .company-card')).toHaveCount(1)
   await page.getByRole('link', { name: '내 상황 상담하기', exact: true }).click()
@@ -202,6 +209,8 @@ test('reference admin features: companies, visibility, rolling images, encrypted
   expect(inquiry.keyword).toBe('테스트코인 변호사')
   expect(inquiry.visitSource).toBe('네이버 파워링크')
   expect(inquiry.landingPath).toBe(link.path)
+  expect(inquiry.landingUrl).toBe(link.url + '?utm_source=naver')
+  expect(inquiry.referrer).toBe('https://search.naver.com/')
   await page.goto('/admin/rolling')
   await page.getByRole('button', { name: '롤링 사례 추가', exact: true }).click()
   await page.getByLabel('카테고리', { exact: true }).fill('검증용')

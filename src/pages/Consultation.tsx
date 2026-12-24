@@ -57,7 +57,7 @@ export default function Consultation() {
         body: JSON.stringify({
           ...form,
           requestId: requestId.current,
-          source: location.pathname + location.search,
+          source: (location.pathname + location.search).slice(0, 3000),
           // 상담 화면의 주소와 광고에서 처음 들어온 경로를 함께 전달합니다.
           ...visitFields(),
         }),
